@@ -36,7 +36,7 @@ VFLAGS = --binary --timing --trace --assert -Wall \
          --top-module $(TOP_MODULE) \
          --Mdir $(BUILD_DIR)
 
-.PHONY: all build test assemble clean
+.PHONY: all build test coverage assemble clean
 
 all: test
 
@@ -52,4 +52,10 @@ assemble:
 	$(PYTHON) sw/asm.py $(PROGRAM)
 
 clean:
-	rm -rf $(BUILD_DIR) *.vcd retire_log.txt golden_log.txt
+	rm -rf $(BUILD_DIR) *.vcd retire_log.txt golden_log.txt logs cov_report coverage.dat
+
+coverage:
+	mkdir -p logs cov_report
+	$(VERILATOR) $(VFLAGS) --coverage $(RTL_SRCS) $(TB_SRCS)
+	$(PYTHON) sw/run_test.py $(PROGRAM) --sim $(SIM_BIN) --max-cycles $(MAX_CYCLES)
+	@if [ -f logs/coverage.dat ]; then verilator_coverage --annotate cov_report logs/coverage.dat; elif [ -f coverage.dat ]; then verilator_coverage --annotate cov_report coverage.dat; fi

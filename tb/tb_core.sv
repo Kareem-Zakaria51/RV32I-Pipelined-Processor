@@ -81,4 +81,79 @@ module tb_core;
     end
   end
 
+
+  // ================= Load-Use Functional Coverage (Bonus) =================
+  logic cov_lu_stall;
+  logic cov_lu_rs1_match;
+  logic cov_lu_rs2_match;
+  logic cov_lu_rs1_only;
+  logic cov_lu_rs2_only;
+  logic cov_lu_both;
+  logic cov_lu_x0_no_stall;
+  logic cov_lu_prev;
+  logic cov_lu_prev2;
+  logic cov_lu_memwb_fwd;
+
+  int cov_cnt_total;
+  int cov_cnt_rs1_only;
+  int cov_cnt_rs2_only;
+  int cov_cnt_both;
+  int cov_cnt_x0_no_stall;
+  int cov_cnt_memwb_fwd;
+
+  assign cov_lu_stall       = dut.hazard_unit_inst.stall_if &&
+                              dut.hazard_unit_inst.stall_id &&
+                              dut.hazard_unit_inst.bubble_ex;
+  assign cov_lu_rs1_match   = (dut.hazard_unit_inst.idex_rd_addr == dut.hazard_unit_inst.id_rs1_addr);
+  assign cov_lu_rs2_match   = (dut.hazard_unit_inst.idex_rd_addr == dut.hazard_unit_inst.id_rs2_addr);
+  assign cov_lu_rs1_only    = cov_lu_stall &&  cov_lu_rs1_match && !cov_lu_rs2_match;
+  assign cov_lu_rs2_only    = cov_lu_stall && !cov_lu_rs1_match &&  cov_lu_rs2_match;
+  assign cov_lu_both        = cov_lu_stall &&  cov_lu_rs1_match &&  cov_lu_rs2_match;
+  assign cov_lu_x0_no_stall = dut.hazard_unit_inst.idex_mem_read &&
+                              (dut.hazard_unit_inst.idex_rd_addr == 5'd0) &&
+                              !cov_lu_stall;
+  assign cov_lu_memwb_fwd   = cov_lu_prev2 &&
+                              ((dut.hazard_unit_inst.fwd_a_sel == 2'b10) ||
+                               (dut.hazard_unit_inst.fwd_b_sel == 2'b10));
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      cov_lu_prev         <= 1'b0;
+      cov_lu_prev2        <= 1'b0;
+      cov_cnt_total       <= 0;
+      cov_cnt_rs1_only    <= 0;
+      cov_cnt_rs2_only    <= 0;
+      cov_cnt_both        <= 0;
+      cov_cnt_x0_no_stall <= 0;
+      cov_cnt_memwb_fwd   <= 0;
+    end else begin
+      cov_lu_prev  <= cov_lu_stall;
+      cov_lu_prev2 <= cov_lu_prev;
+
+      if (cov_lu_stall)       cov_cnt_total       <= cov_cnt_total + 1;
+      if (cov_lu_rs1_only)    cov_cnt_rs1_only    <= cov_cnt_rs1_only + 1;
+      if (cov_lu_rs2_only)    cov_cnt_rs2_only    <= cov_cnt_rs2_only + 1;
+      if (cov_lu_both)        cov_cnt_both        <= cov_cnt_both + 1;
+      if (cov_lu_x0_no_stall) cov_cnt_x0_no_stall <= cov_cnt_x0_no_stall + 1;
+      if (cov_lu_memwb_fwd)   cov_cnt_memwb_fwd   <= cov_cnt_memwb_fwd + 1;
+
+      cover (cov_lu_stall);
+      cover (cov_lu_rs1_only);
+      cover (cov_lu_rs2_only);
+      cover (cov_lu_both);
+      cover (cov_lu_x0_no_stall);
+      cover (cov_lu_memwb_fwd);
+    end
+  end
+
+  final begin
+    $display("=== Load-Use Coverage Summary (%s) ===", program_hex);
+    $display("  load_use_stall_total    : %0d", cov_cnt_total);
+    $display("  load_use_rs1_only       : %0d", cov_cnt_rs1_only);
+    $display("  load_use_rs2_only       : %0d", cov_cnt_rs2_only);
+    $display("  load_use_both_rs1_rs2   : %0d", cov_cnt_both);
+    $display("  load_to_x0_no_stall     : %0d", cov_cnt_x0_no_stall);
+    $display("  load_use_then_memwb_fwd : %0d", cov_cnt_memwb_fwd);
+  end
+
 endmodule : tb_core
